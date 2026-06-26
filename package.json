@@ -1,0 +1,27 @@
+{
+  "name": "manicap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ERP Manicap - monorepo (backend NestJS + frontend Next.js + shared)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=@manicap/shared",
+    "dev:back": "npm run start:dev --workspace=@manicap/backend",
+    "dev:front": "npm run dev --workspace=@manicap/frontend",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres",
+    "lint": "npm run lint --workspaces --if-present",
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\""
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

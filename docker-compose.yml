@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: manicap_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-manicap}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-manicap_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-manicap}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - manicap_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-manicap} -d ${POSTGRES_DB:-manicap}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  manicap_pgdata:

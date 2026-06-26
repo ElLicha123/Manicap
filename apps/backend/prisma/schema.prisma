@@ -1,0 +1,213 @@
+// Schema Prisma - ERP Manicap
+// Patron base: toda entidad de negocio incluye auditoria (createdById/updatedById)
+// y soft-delete (deletedAt). La logica esta centralizada en src/prisma/prisma.extension.ts
+// (NO repetir en cada service).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// Enums de dominio (en sincronia con packages/shared/common/enums.ts)
+// ============================================================
+enum TipoDocumento {
+  CUIT
+  CUIL
+  DNI
+}
+
+enum CondicionIva {
+  RESPONSABLE_INSCRIPTO
+  MONOTRIBUTO
+  EXENTO
+  CONSUMIDOR_FINAL
+  NO_RESPONSABLE
+}
+
+enum UnidadMedida {
+  KG
+  UNIDAD
+  LITRO
+  TONELADA
+}
+
+// ============================================================
+// Identidad, autorizacion (RBAC por permisos) y sesiones.
+// ============================================================
+model User {
+  id           String  @id @default(cuid())
+  email        String  @unique
+  passwordHash String
+  fullName     String
+  isActive     Boolean @default(true)
+
+  roles         UserRole[]
+  refreshTokens RefreshToken[]
+
+  // --- Campos base (auditoria + soft-delete) ---
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model Role {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String?
+
+  users       UserRole[]
+  permissions RolePermission[]
+
+  // --- Campos base (auditoria + soft-delete) ---
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+
+  @@index([deletedAt])
+  @@map("roles")
+}
+
+// Catalogo estatico de permisos (sembrado). No usa soft-delete.
+model Permission {
+  id          String  @id @default(cuid())
+  code        String  @unique // "recurso:accion", ej: "usuarios:create"
+  description String?
+
+  roles RolePermission[]
+
+  createdAt DateTime @default(now())
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  assignedAt DateTime @default(now())
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+// ============================================================
+// Terceros comerciales: un mismo registro puede ser cliente y/o proveedor
+// (en Argentina suele coincidir el CUIT). Entidad de dominio: auditada + soft-delete.
+// ============================================================
+model BusinessEntity {
+  id              String        @id @default(cuid())
+  razonSocial     String
+  nombreFantasia  String?
+  tipoDocumento   TipoDocumento
+  numeroDocumento String
+  condicionIva    CondicionIva
+  esCliente       Boolean       @default(false)
+  esProveedor     Boolean       @default(false)
+
+  email     String?
+  telefono  String?
+  direccion String?
+  localidad String?
+  provincia String?
+
+  // --- Campos base (auditoria + soft-delete) ---
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+
+  @@unique([tipoDocumento, numeroDocumento])
+  @@index([deletedAt])
+  @@index([razonSocial])
+  @@map("business_entities")
+}
+
+// ============================================================
+// Productos. Montos en Decimal (NUNCA Float). Campos RNPA / codigo de barra /
+// valor nutricional previstos del documento original (opcionales en el MVP).
+// ============================================================
+model Product {
+  id           String       @id @default(cuid())
+  codigo       String       @unique
+  nombre       String
+  descripcion  String?
+  unidadMedida UnidadMedida
+  precioUnitario Decimal     @db.Decimal(14, 2)
+  alicuotaIva    Decimal     @default(21) @db.Decimal(5, 2)
+
+  // Campos del documento original (opcionales).
+  rnpa             String?
+  codigoBarras     String?
+  valorNutricional Json?
+
+  activo Boolean @default(true)
+
+  // --- Campos base (auditoria + soft-delete) ---
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+
+  @@index([deletedAt])
+  @@index([nombre])
+  @@map("products")
+}
+
+// Registro de auditoria: una fila por cada accion de escritura sobre entidades
+// auditadas. Lo escribe automaticamente la extension de Prisma (no los services).
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String? // quien realizo la accion (null si fue sin contexto de auth)
+  action    String // CREATE | UPDATE | DELETE
+  entity    String // nombre del modelo, ej: "User"
+  entityId  String // id de la fila afectada
+  changes   Json? // diff (CREATE: {after}, UPDATE: {campo:{from,to}}, DELETE: {before})
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// Refresh tokens (rotacion). Se guarda solo el hash; revocacion por revokedAt.
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}

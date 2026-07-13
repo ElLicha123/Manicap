@@ -25,6 +25,7 @@ export class ProductsService {
           codigoBarras: dto.codigoBarras,
           valorNutricional: dto.valorNutricional as Prisma.InputJsonValue | undefined,
           activo: dto.activo,
+          stockMinimo: dto.stockMinimo !== undefined ? new Prisma.Decimal(dto.stockMinimo) : undefined,
         },
       });
     } catch (e) {
@@ -72,6 +73,7 @@ export class ProductsService {
       data.valorNutricional = dto.valorNutricional as Prisma.InputJsonValue;
     }
     if (dto.activo !== undefined) data.activo = dto.activo;
+    if (dto.stockMinimo !== undefined) data.stockMinimo = new Prisma.Decimal(dto.stockMinimo);
 
     try {
       return await this.prisma.product.update({ where: { id }, data });

@@ -29,7 +29,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="flex w-60 flex-col border-r border-gray-200 bg-white">
+      <aside className="flex w-60 flex-col border-r border-gray-200 bg-white print:hidden">
         <div className="border-b border-gray-100 px-5 py-4">
           <p className="text-lg font-bold text-green-800">ERP Manicap</p>
         </div>

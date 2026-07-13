@@ -33,6 +33,42 @@ export const PERMISSIONS = {
   PRODUCTOS_READ: 'productos:read',
   PRODUCTOS_UPDATE: 'productos:update',
   PRODUCTOS_DELETE: 'productos:delete',
+
+  // Configuracion: empresa
+  EMPRESA_READ: 'empresa:read',
+  EMPRESA_UPDATE: 'empresa:update',
+
+  // Configuracion: puntos de venta
+  PUNTOS_VENTA_CREATE: 'puntos-venta:create',
+  PUNTOS_VENTA_READ: 'puntos-venta:read',
+  PUNTOS_VENTA_UPDATE: 'puntos-venta:update',
+  PUNTOS_VENTA_DELETE: 'puntos-venta:delete',
+
+  // Comprobantes
+  COMPROBANTES_CREATE: 'comprobantes:create',
+  COMPROBANTES_READ: 'comprobantes:read',
+  COMPROBANTES_ANULAR: 'comprobantes:anular',
+
+  // Cuentas corrientes
+  CUENTAS_CORRIENTES_READ: 'cuentas-corrientes:read',
+
+  // Recibos (cobros y pagos)
+  RECIBOS_CREATE: 'recibos:create',
+  RECIBOS_READ: 'recibos:read',
+  RECIBOS_ANULAR: 'recibos:anular',
+
+  // Cheques
+  CHEQUES_READ: 'cheques:read',
+  CHEQUES_UPDATE: 'cheques:update',
+
+  // Stock
+  STOCK_READ: 'stock:read',
+  STOCK_AJUSTAR: 'stock:ajustar',
+
+  // Contabilidad
+  CONTABILIDAD_READ: 'contabilidad:read',
+  CONTABILIDAD_CUENTAS: 'contabilidad:cuentas',
+  CONTABILIDAD_ASIENTOS: 'contabilidad:asientos',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

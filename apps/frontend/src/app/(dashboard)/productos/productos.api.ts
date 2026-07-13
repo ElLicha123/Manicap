@@ -17,6 +17,8 @@ export interface ProductRow {
   rnpa: string | null;
   codigoBarras: string | null;
   activo: boolean;
+  stock: string;
+  stockMinimo: string;
 }
 
 export const productosHooks = createCrudHooks<ProductRow, CreateProductInput, UpdateProductInput>(

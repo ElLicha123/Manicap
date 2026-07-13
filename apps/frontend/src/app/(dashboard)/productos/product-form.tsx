@@ -48,6 +48,7 @@ export function ProductForm({
           rnpa: product.rnpa ?? '',
           codigoBarras: product.codigoBarras ?? '',
           activo: product.activo,
+          stockMinimo: Number(product.stockMinimo),
         }
       : {
           codigo: '',
@@ -59,6 +60,7 @@ export function ProductForm({
           rnpa: '',
           codigoBarras: '',
           activo: true,
+          stockMinimo: 0,
         },
   });
 
@@ -130,6 +132,10 @@ export function ProductForm({
           <div>
             <Label htmlFor="codigoBarras">Codigo de barra</Label>
             <Input id="codigoBarras" {...register('codigoBarras')} />
+          </div>
+          <div>
+            <Label htmlFor="stockMinimo">Stock minimo (alerta)</Label>
+            <Input id="stockMinimo" type="number" step="0.001" {...register('stockMinimo')} />
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="descripcion">Descripcion</Label>

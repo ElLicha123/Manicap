@@ -94,6 +94,18 @@ Clientes/Proveedores (Fase 5): `/api/business-entities` (permisos `clientes:*`).
 
 Productos (Fase 6): `/api/products` (permisos `productos:*`). Montos en `Decimal` (sin pérdida de precisión), código único, campos RNPA / código de barra / valor nutricional. Búsqueda + paginación.
 
+Configuración (Fase 10): `/api/empresa` (singleton, `empresa:*`) y `/api/puntos-venta` (`puntos-venta:*`).
+
+Comprobantes (Fase 11): `/api/comprobantes` (`comprobantes:*`). Factura A, Remito B (con remito de viaje), NC/ND, factura de compra. Numeración correlativa transaccional por (punto de venta, tipo), totales/IVA en `Decimal`, anulación (no borrado), vista imprimible en el front.
+
+Cuentas corrientes (Fase 12): `/api/cuentas-corrientes` (`cuentas-corrientes:read`). Resumen con saldos por tercero, extracto con saldo acumulado y filtros de fecha. Los movimientos se generan automáticamente desde los comprobantes (DEBE/HABER) dentro de la misma transacción; anular genera la reversa.
+
+Recibos y cheques (Fase 13): `/api/recibos` (`recibos:*`) y `/api/cheques` (`cheques:read|update`). Cobros y pagos con medios (efectivo/transferencia/cheque), numeración correlativa por tipo, impacto automático en CC (COBRO→HABER, PAGO→DEBE) en la misma transacción. Cheques recibidos entran en cartera; en un pago se pueden endosar (pasan a entregados) o emitir cheques propios. Anular revierte CC y cheques.
+
+Stock (Fase 14): `/api/stock` (`stock:read|ajustar`). Existencias por producto con alerta de bajo stock, kardex (historial) y movimientos manuales (ingreso/egreso/ajuste). Las ventas (Factura A/Remito B) descuentan stock y las compras/NC lo ingresan automáticamente dentro de la transacción del comprobante; anular revierte.
+
+Contabilidad (Fase 15): `/api/cuentas-contables` (`contabilidad:cuentas`), `/api/asientos` (`contabilidad:asientos|read`) y `/api/contabilidad/{mayor,balance,libro-iva}` (`contabilidad:read`). Plan de cuentas (ABM), asientos manuales balanceados (débito=crédito), libro mayor con saldo acumulado, balance de sumas y saldos, y libro IVA ventas/compras derivado de los comprobantes.
+
 ## Estado
 
 - **Fase 1 (andamiaje)**: ✅ monorepo, contrato compartido, backend, frontend y Postgres.
@@ -106,8 +118,15 @@ Productos (Fase 6): `/api/products` (permisos `productos:*`). Montos en `Decimal
 - **Fase 8 (pantallas ABM)**: ✅ ABM completos de Usuarios, Roles (multiselección de permisos), Clientes/Proveedores y Productos (tablas con búsqueda/paginación + formularios modales con react-hook-form + schemas Zod compartidos), más la vista de Auditoría. Acciones gateadas por permiso y errores del backend mapeados a los campos.
 - **Fase 9 (verificación final)**: ✅ recorrido e2e de roles/permisos + auditoría, **10 tests e2e en verde** (auth, RBAC, soft-delete), grep de anti-patrones sin hallazgos (sin `Float` en dinero, sin `passwordHash` en respuestas, autorización solo por permiso, sin schemas de dominio duplicados).
 
-## MVP de fundación: COMPLETO ✅
+- **Fase 10 (configuración base)**: ✅ datos de empresa (singleton) y ABM de puntos de venta; tabla de numeración correlativa por comprobante.
+- **Fase 11 (comprobantes)**: ✅ Factura A, Remito B (con remito de viaje), Notas de crédito/débito y facturas de compra. Numeración atómica transaccional por (PDV, tipo), cálculo de totales/IVA compartido front/back (`Decimal`), anulación en vez de borrado, vista imprimible. ARCA queda como fase futura (campos `cae` ya previstos, nullable).
+- **Fase 12 (cuentas corrientes)**: ✅ ledger append-only por tercero alimentado automáticamente desde los comprobantes (DEBE/HABER en la misma transacción), extracto con saldo acumulado + filtros de fecha, resumen de saldos, vista imprimible. Anular un comprobante genera el movimiento de reversa.
+- **Fase 13 (cobros, pagos y cheques)**: ✅ recibos de cobro/pago con medios (efectivo/transferencia/cheque) e imputación a comprobantes, numeración correlativa por tipo, impacto automático en CC (transaccional). Gestión de cheques en cartera → entregados (endoso) o propios, con estados (depositado/rechazado). Anular revierte CC y cheques.
+- **Fase 14 (control de stock)**: ✅ existencias por producto con alerta de bajo stock, kardex y movimientos manuales (ingreso/egreso/ajuste). Ventas descuentan y compras/NC ingresan stock automáticamente dentro de la transacción del comprobante; anular revierte.
+- **Fase 15 (contabilidad e impuestos)**: ✅ plan de cuentas (ABM), asientos manuales balanceados, libro mayor con saldo acumulado, balance de sumas y saldos, libro IVA ventas/compras (derivado de comprobantes). Los pagos de impuestos se registran como asientos manuales contra las cuentas del plan. _(La generación automática de asientos desde comprobantes/recibos queda como refinamiento futuro.)_
 
-Las 9 fases del plan están cerradas: base sólida (monorepo, contrato Zod compartido, Prisma con soft-delete/auditoría/RBAC centralizados) + módulo de administración usable de punta a punta (auth, usuarios, roles, clientes/proveedores, productos, auditoría).
+## Estado del MVP
 
-**Fases futuras (módulos de negocio del PDF, fuera de este plan):** comprobantes/facturación, cuentas corrientes, control de stock, liquidación de horas, cartas de porte y liquidación de granos, e integración fiscal **ARCA**. La arquitectura ya está preparada para sumarlos como módulos nuevos.
+Fundación (Fases 1–9) + configuración, comprobantes, cuentas corrientes, cobros/pagos, stock y contabilidad (Fases 10–15) completos.
+
+**Próximas fases (roadmap):** empleados y liquidación de horas (16), pedidos y alertas (17), granos/cartas de porte (18), integración fiscal **ARCA** (19), portal de clientes (20), reportes (21).

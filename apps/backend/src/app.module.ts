@@ -16,6 +16,14 @@ import { PermissionsModule } from './permissions/permissions.module';
 import { AuditModule } from './audit/audit.module';
 import { BusinessEntitiesModule } from './business-entities/business-entities.module';
 import { ProductsModule } from './products/products.module';
+import { EmpresaModule } from './empresa/empresa.module';
+import { PuntosVentaModule } from './puntos-venta/puntos-venta.module';
+import { ComprobantesModule } from './comprobantes/comprobantes.module';
+import { CuentasCorrientesModule } from './cuentas-corrientes/cuentas-corrientes.module';
+import { RecibosModule } from './recibos/recibos.module';
+import { ChequesModule } from './cheques/cheques.module';
+import { StockModule } from './stock/stock.module';
+import { ContabilidadModule } from './contabilidad/contabilidad.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -48,6 +56,14 @@ import { HealthController } from './health.controller';
     AuditModule,
     BusinessEntitiesModule,
     ProductsModule,
+    EmpresaModule,
+    PuntosVentaModule,
+    ComprobantesModule,
+    CuentasCorrientesModule,
+    RecibosModule,
+    ChequesModule,
+    StockModule,
+    ContabilidadModule,
   ],
   controllers: [HealthController],
   providers: [

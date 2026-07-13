@@ -7,7 +7,19 @@ import { CLS_USER_ID, CLS_IP, CLS_USER_AGENT } from '../common/request-context/c
  * Al agregar una nueva entidad de negocio (clientes, productos, etc.), sumar su
  * nombre de modelo aca. Mantenerlo sincronizado con el schema.prisma.
  */
-export const AUDITED_MODELS = new Set<string>(['User', 'Role', 'BusinessEntity', 'Product']);
+export const AUDITED_MODELS = new Set<string>([
+  'User',
+  'Role',
+  'BusinessEntity',
+  'Product',
+  'Company',
+  'PuntoDeVenta',
+  'Comprobante',
+  'Recibo',
+  'Cheque',
+  'CuentaContable',
+  'AsientoContable',
+]);
 
 /** Campos que NUNCA deben quedar registrados en AuditLog. */
 const SENSITIVE_FIELDS = new Set<string>(['passwordHash', 'tokenHash']);

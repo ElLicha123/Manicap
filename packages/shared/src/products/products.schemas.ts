@@ -13,6 +13,8 @@ const baseFields = {
   rnpa: z.string().trim().optional(),
   codigoBarras: z.string().trim().optional(),
   valorNutricional: z.record(z.unknown()).optional(),
+  // Stock minimo para alertas (Fase 14). El stock actual se maneja por movimientos.
+  stockMinimo: z.coerce.number().nonnegative().optional(),
 };
 
 export const createProductSchema = z.object({

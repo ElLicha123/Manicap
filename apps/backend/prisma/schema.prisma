@@ -36,6 +36,72 @@ enum UnidadMedida {
   TONELADA
 }
 
+enum TipoComprobante {
+  FACTURA_A
+  REMITO_B
+  NOTA_CREDITO_A
+  NOTA_DEBITO_A
+  FACTURA_COMPRA
+}
+
+enum ClaseComprobante {
+  VENTA
+  COMPRA
+}
+
+enum EstadoComprobante {
+  EMITIDO
+  ANULADO
+}
+
+enum TipoRecibo {
+  COBRO
+  PAGO
+}
+
+enum EstadoRecibo {
+  EMITIDO
+  ANULADO
+}
+
+enum MedioPago {
+  EFECTIVO
+  TRANSFERENCIA
+  CHEQUE
+}
+
+enum EstadoCheque {
+  EN_CARTERA
+  ENTREGADO
+  DEPOSITADO
+  RECHAZADO
+}
+
+enum OrigenCheque {
+  RECIBIDO
+  PROPIO
+}
+
+enum TipoMovimientoStock {
+  INGRESO
+  EGRESO
+  AJUSTE
+}
+
+enum TipoCuenta {
+  ACTIVO
+  PASIVO
+  PATRIMONIO
+  INGRESO
+  EGRESO
+}
+
+enum OrigenAsiento {
+  MANUAL
+  COMPROBANTE
+  RECIBO
+}
+
 // ============================================================
 // Identidad, autorizacion (RBAC por permisos) y sesiones.
 // ============================================================
@@ -134,6 +200,11 @@ model BusinessEntity {
   localidad String?
   provincia String?
 
+  comprobantes  Comprobante[]
+  movimientosCC MovimientoCuentaCorriente[]
+  recibos       Recibo[]
+  cheques       Cheque[]
+
   // --- Campos base (auditoria + soft-delete) ---
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -167,6 +238,13 @@ model Product {
 
   activo Boolean @default(true)
 
+  // Stock (Fase 14). El stock actual se actualiza por movimientos (kardex).
+  stock       Decimal @default(0) @db.Decimal(14, 3)
+  stockMinimo Decimal @default(0) @db.Decimal(14, 3)
+
+  comprobanteItems ComprobanteItem[]
+  movimientosStock MovimientoStock[]
+
   // --- Campos base (auditoria + soft-delete) ---
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -177,6 +255,358 @@ model Product {
   @@index([deletedAt])
   @@index([nombre])
   @@map("products")
+}
+
+// ============================================================
+// Configuracion: empresa (singleton) y puntos de venta.
+// ============================================================
+model Company {
+  id                String       @id @default("default")
+  razonSocial       String
+  cuit              String
+  condicionIva      CondicionIva
+  domicilio         String?
+  ingresosBrutos    String?
+  inicioActividades DateTime?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+
+  @@map("company")
+}
+
+model PuntoDeVenta {
+  id     String  @id @default(cuid())
+  numero Int     @unique
+  nombre String
+  activo Boolean @default(true)
+
+  comprobantes Comprobante[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+
+  @@index([deletedAt])
+  @@map("puntos_venta")
+}
+
+// Correlativo por (punto de venta, tipo). Se incrementa atomicamente dentro
+// de la transaccion que crea el comprobante. NO auditado.
+model ComprobanteSequence {
+  puntoDeVentaId String
+  tipo           TipoComprobante
+  ultimoNumero   Int             @default(0)
+
+  @@id([puntoDeVentaId, tipo])
+  @@map("comprobante_sequences")
+}
+
+// ============================================================
+// Comprobantes (Fase 11). Montos en Decimal. No se borran: se anulan.
+// ============================================================
+model Comprobante {
+  id     String            @id @default(cuid())
+  tipo   TipoComprobante
+  clase  ClaseComprobante
+  estado EstadoComprobante @default(EMITIDO)
+
+  puntoDeVentaId String?
+  puntoDeVenta   PuntoDeVenta? @relation(fields: [puntoDeVentaId], references: [id])
+  numero         Int? // correlativo interno (null para compras)
+  numeroExterno  String? // nro del proveedor (FACTURA_COMPRA)
+
+  fecha DateTime
+
+  businessEntityId String
+  businessEntity   BusinessEntity @relation(fields: [businessEntityId], references: [id])
+
+  // NC/ND -> factura de origen (auto-relacion)
+  comprobanteAsociadoId String?
+  comprobanteAsociado   Comprobante?  @relation("NotasRelacionadas", fields: [comprobanteAsociadoId], references: [id])
+  notasRelacionadas     Comprobante[] @relation("NotasRelacionadas")
+
+  subtotal Decimal @db.Decimal(14, 2)
+  iva      Decimal @db.Decimal(14, 2)
+  total    Decimal @db.Decimal(14, 2)
+
+  observaciones   String?
+  motivoAnulacion String?
+
+  // Fiscal (ARCA, Fase 19) — nullable desde ya.
+  cae            String?
+  caeVencimiento DateTime?
+
+  items            ComprobanteItem[]
+  remitoViaje      RemitoDeViaje?
+  movimientosCC    MovimientoCuentaCorriente[]
+  imputaciones     ReciboImputacion[]
+  movimientosStock MovimientoStock[]
+
+  // --- Campos base (auditoria + soft-delete) ---
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+
+  @@unique([puntoDeVentaId, tipo, numero])
+  @@index([businessEntityId])
+  @@index([fecha])
+  @@index([deletedAt])
+  @@map("comprobantes")
+}
+
+model ComprobanteItem {
+  id            String      @id @default(cuid())
+  comprobanteId String
+  comprobante   Comprobante @relation(fields: [comprobanteId], references: [id], onDelete: Cascade)
+
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id])
+  descripcion String
+
+  cantidad       Decimal @db.Decimal(14, 3)
+  precioUnitario Decimal @db.Decimal(14, 4)
+  alicuotaIva    Decimal @db.Decimal(5, 2)
+  subtotal       Decimal @db.Decimal(14, 2)
+  ivaImporte     Decimal @db.Decimal(14, 2)
+  total          Decimal @db.Decimal(14, 2)
+
+  @@index([comprobanteId])
+  @@map("comprobante_items")
+}
+
+model RemitoDeViaje {
+  id            String      @id @default(cuid())
+  comprobanteId String      @unique
+  comprobante   Comprobante @relation(fields: [comprobanteId], references: [id], onDelete: Cascade)
+
+  numero        Int?
+  transportista String?
+  patente       String?
+  destino       String?
+  fecha         DateTime    @default(now())
+
+  @@map("remitos_viaje")
+}
+
+// ============================================================
+// Cuenta corriente (Fase 12): ledger append-only por tercero.
+// Se alimenta desde los comprobantes (DEBE/HABER segun el tipo).
+// ============================================================
+model MovimientoCuentaCorriente {
+  id               String         @id @default(cuid())
+  businessEntityId String
+  businessEntity   BusinessEntity @relation(fields: [businessEntityId], references: [id])
+
+  fecha       DateTime
+  descripcion String
+  debe        Decimal  @default(0) @db.Decimal(14, 2)
+  haber       Decimal  @default(0) @db.Decimal(14, 2)
+
+  comprobanteId String?
+  comprobante   Comprobante? @relation(fields: [comprobanteId], references: [id])
+  reciboId      String?
+  recibo        Recibo?      @relation(fields: [reciboId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([businessEntityId, fecha])
+  @@map("movimientos_cc")
+}
+
+// ============================================================
+// Recibos (Fase 13): cobros (ingreso) y pagos (egreso).
+// ============================================================
+model Recibo {
+  id     String       @id @default(cuid())
+  tipo   TipoRecibo
+  estado EstadoRecibo @default(EMITIDO)
+  numero Int
+
+  fecha DateTime
+
+  businessEntityId String
+  businessEntity   BusinessEntity @relation(fields: [businessEntityId], references: [id])
+
+  total           Decimal @db.Decimal(14, 2)
+  observaciones   String?
+  motivoAnulacion String?
+
+  medios        ReciboMedioPago[]
+  imputaciones  ReciboImputacion[]
+  movimientosCC MovimientoCuentaCorriente[]
+  chequesIngreso Cheque[] @relation("ChequeIngreso")
+  chequesEgreso  Cheque[] @relation("ChequeEgreso")
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+
+  @@unique([tipo, numero])
+  @@index([businessEntityId])
+  @@index([deletedAt])
+  @@map("recibos")
+}
+
+model ReciboMedioPago {
+  id       String    @id @default(cuid())
+  reciboId String
+  recibo   Recibo    @relation(fields: [reciboId], references: [id], onDelete: Cascade)
+  medio    MedioPago
+  importe  Decimal   @db.Decimal(14, 2)
+  chequeId String?
+  cheque   Cheque?   @relation(fields: [chequeId], references: [id])
+
+  @@index([reciboId])
+  @@map("recibo_medios_pago")
+}
+
+model ReciboImputacion {
+  id            String      @id @default(cuid())
+  reciboId      String
+  recibo        Recibo      @relation(fields: [reciboId], references: [id], onDelete: Cascade)
+  comprobanteId String
+  comprobante   Comprobante @relation(fields: [comprobanteId], references: [id])
+  importe       Decimal     @db.Decimal(14, 2)
+
+  @@index([reciboId])
+  @@map("recibo_imputaciones")
+}
+
+model Cheque {
+  id     String       @id @default(cuid())
+  numero String
+  banco  String?
+  importe Decimal     @db.Decimal(14, 2)
+  fechaEmision     DateTime?
+  fechaVencimiento DateTime?
+  estado EstadoCheque
+  origen OrigenCheque
+
+  businessEntityId String?
+  businessEntity   BusinessEntity? @relation(fields: [businessEntityId], references: [id])
+
+  reciboIngresoId String?
+  reciboIngreso   Recibo? @relation("ChequeIngreso", fields: [reciboIngresoId], references: [id])
+  reciboEgresoId  String?
+  reciboEgreso    Recibo? @relation("ChequeEgreso", fields: [reciboEgresoId], references: [id])
+
+  medios ReciboMedioPago[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+
+  @@index([estado])
+  @@index([deletedAt])
+  @@map("cheques")
+}
+
+// Correlativo de recibos por tipo (COBRO/PAGO). Incremento atomico en tx.
+model ReciboSequence {
+  tipo         TipoRecibo @id
+  ultimoNumero Int        @default(0)
+
+  @@map("recibo_sequences")
+}
+
+// ============================================================
+// Contabilidad (Fase 15): plan de cuentas + asientos.
+// ============================================================
+model CuentaContable {
+  id        String     @id @default(cuid())
+  codigo    String     @unique
+  nombre    String
+  tipo      TipoCuenta
+  imputable Boolean    @default(true)
+
+  lineas AsientoLinea[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+
+  @@index([deletedAt])
+  @@map("cuentas_contables")
+}
+
+model AsientoContable {
+  id          String        @id @default(cuid())
+  numero      Int           @unique
+  fecha       DateTime
+  descripcion String
+  origen      OrigenAsiento @default(MANUAL)
+
+  lineas AsientoLinea[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?
+  updatedById String?
+  deletedAt   DateTime?
+
+  @@index([fecha])
+  @@index([deletedAt])
+  @@map("asientos_contables")
+}
+
+model AsientoLinea {
+  id               String          @id @default(cuid())
+  asientoId        String
+  asiento          AsientoContable @relation(fields: [asientoId], references: [id], onDelete: Cascade)
+  cuentaContableId String
+  cuenta           CuentaContable  @relation(fields: [cuentaContableId], references: [id])
+  debe             Decimal         @default(0) @db.Decimal(14, 2)
+  haber            Decimal         @default(0) @db.Decimal(14, 2)
+  descripcion      String?
+
+  @@index([asientoId])
+  @@index([cuentaContableId])
+  @@map("asiento_lineas")
+}
+
+model AsientoSequence {
+  id           String @id @default("default")
+  ultimoNumero Int    @default(0)
+
+  @@map("asiento_sequences")
+}
+
+// ============================================================
+// Movimientos de stock (Fase 14): kardex por producto. Append-only.
+// Se generan desde comprobantes (venta descuenta, compra ingresa) o manual.
+// ============================================================
+model MovimientoStock {
+  id        String              @id @default(cuid())
+  productId String
+  product   Product             @relation(fields: [productId], references: [id])
+  fecha     DateTime
+  tipo      TipoMovimientoStock
+  cantidad  Decimal             @db.Decimal(14, 3)
+  stockResultante Decimal       @db.Decimal(14, 3)
+  descripcion String
+
+  comprobanteId String?
+  comprobante   Comprobante? @relation(fields: [comprobanteId], references: [id])
+
+  createdAt   DateTime @default(now())
+  createdById String?
+
+  @@index([productId, fecha])
+  @@map("movimientos_stock")
 }
 
 // Registro de auditoria: una fila por cada accion de escritura sobre entidades

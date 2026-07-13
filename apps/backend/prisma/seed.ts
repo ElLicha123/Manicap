@@ -56,6 +56,39 @@ async function main() {
     create: { userId: user.id, roleId: admin.id },
   });
 
+  // 4) Punto de venta por defecto (numero 1).
+  console.log('Creando/actualizando punto de venta 1...');
+  await prisma.puntoDeVenta.upsert({
+    where: { numero: 1 },
+    update: {},
+    create: { numero: 1, nombre: 'Casa Central', activo: true },
+  });
+
+  // 5) Plan de cuentas base.
+  console.log('Sembrando plan de cuentas base...');
+  const cuentas: { codigo: string; nombre: string; tipo: 'ACTIVO' | 'PASIVO' | 'PATRIMONIO' | 'INGRESO' | 'EGRESO' }[] = [
+    { codigo: '1.1.01', nombre: 'Caja', tipo: 'ACTIVO' },
+    { codigo: '1.1.02', nombre: 'Banco', tipo: 'ACTIVO' },
+    { codigo: '1.1.03', nombre: 'Valores a depositar', tipo: 'ACTIVO' },
+    { codigo: '1.2.01', nombre: 'Deudores por ventas', tipo: 'ACTIVO' },
+    { codigo: '1.3.01', nombre: 'IVA Credito Fiscal', tipo: 'ACTIVO' },
+    { codigo: '1.4.01', nombre: 'Mercaderias', tipo: 'ACTIVO' },
+    { codigo: '2.1.01', nombre: 'Proveedores', tipo: 'PASIVO' },
+    { codigo: '2.2.01', nombre: 'IVA Debito Fiscal', tipo: 'PASIVO' },
+    { codigo: '2.3.01', nombre: 'IVA a pagar', tipo: 'PASIVO' },
+    { codigo: '3.1.01', nombre: 'Capital', tipo: 'PATRIMONIO' },
+    { codigo: '4.1.01', nombre: 'Ventas', tipo: 'INGRESO' },
+    { codigo: '5.1.01', nombre: 'Compras', tipo: 'EGRESO' },
+    { codigo: '5.2.01', nombre: 'Gastos generales', tipo: 'EGRESO' },
+  ];
+  for (const c of cuentas) {
+    await prisma.cuentaContable.upsert({
+      where: { codigo: c.codigo },
+      update: {},
+      create: { ...c, imputable: true },
+    });
+  }
+
   console.log('\nSeed completado.');
   console.log(`  Login: ${email} / ${password}`);
 }
